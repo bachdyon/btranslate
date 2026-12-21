@@ -10,14 +10,28 @@ function send(tabId, jobId, data) {
   chrome.runtime.sendMessage({ target: 'tab', tabId, jobId, ...data }).catch(() => {});
 }
 
-async function fetchFirst(urls) {
-  let last;
+// Tải video thật tiết kiệm: mỗi video chỉ tải 1 lần (nhớ audio đã giải mã cho 3 video gần nhất),
+// thử tối đa 2 link, bị máy chủ từ chối thì dừng ngay, không thử dồn dập.
+const pcmCache = new Map(); // khoá link (bỏ query) -> Float32Array
+const keyOf = (u) => u.split('?')[0];
+async function loadAudio(urls) {
   for (const u of urls) {
-    try {
-      const r = await fetch(u, { credentials: 'omit' });
-      if (r.ok) return await r.arrayBuffer();
-      last = new Error('Tải video lỗi ' + r.status);
-    } catch (e) { last = e; }
+    const hit = pcmCache.get(keyOf(u));
+    if (hit) { pcmCache.delete(keyOf(u)); pcmCache.set(keyOf(u), hit); return hit; }
+  }
+  let last;
+  for (const u of urls.slice(0, 2)) {
+    let r;
+    try { r = await fetch(u, { credentials: 'omit' }); }
+    catch (e) { last = e; continue; }
+    if (r.status === 403 || r.status === 429 || r.status === 461 || r.status === 471) {
+      throw new Error('Tiểu Hồng Thư đang chặn tải video (' + r.status + '). Chờ vài phút rồi bấm Dịch lại');
+    }
+    if (!r.ok) { last = new Error('Tải video lỗi ' + r.status); continue; }
+    const pcm = await decode(await r.arrayBuffer());
+    pcmCache.set(keyOf(u), pcm);
+    while (pcmCache.size > 3) pcmCache.delete(pcmCache.keys().next().value);
+    return pcm;
   }
   throw last || new Error('Không có link video');
 }
@@ -120,7 +134,7 @@ chrome.runtime.onMessage.addListener((msg) => {
       lastPct = pct;
       send(tabId, jobId, { type: 'status', text: `Tải bộ nghe tiếng ${pct}% (chỉ lần đầu)` });
     };
-    const pcm = await decode(await fetchFirst(urls));
+    const pcm = await loadAudio(urls);
     if (job.cancelled) return;
     const chunks = split(pcm).map(c => ({ ...c, t0: c.start / RATE, state: 'todo' }));
     for (const c of chunks) c.t1 = c.end / RATE;

@@ -246,7 +246,7 @@
   });
 
   // ---------- Tự động: mở video là dịch luôn ----------
-  let lastSrc = '';
+  let lastSrc = '', seenSig = '', seenAt = 0;
   const timer = setInterval(() => {
     if (dead || !chrome.runtime?.id) { dead = true; clearInterval(timer); status('Extension vừa cập nhật – bấm F5'); return; }
     if (job && !job.video.isConnected) {
@@ -258,7 +258,10 @@
     const v = pickVideo();
     // Chỉ tự dịch video đang mở xem (trang bài viết) và đang chạy, không dịch video lướt qua ngoài feed.
     if (v.paused || !/\/(explore|discovery\/item|item)\/[0-9a-f]{24}/.test(location.pathname)) return;
+    // Chỉ tải khi đã xem video này liên tục ≥2 giây: lướt nhanh qua thì không tải gì.
     const sig = location.pathname + (v.currentSrc || '');
-    if (sig !== lastSrc) { lastSrc = sig; start(false); }
+    if (sig === lastSrc) return;
+    if (sig !== seenSig) { seenSig = sig; seenAt = Date.now(); return; }
+    if (Date.now() - seenAt >= 2000) { lastSrc = sig; start(false); }
   }, 800);
 })();

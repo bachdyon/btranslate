@@ -51,12 +51,22 @@
   pickVoice();
   speechSynthesis.onvoiceschanged = pickVoice;
   const usePiper = () => cfg.voice !== 'chrome';
+  // Chỉ tạo bộ phát khi thật sự cần phát (Chrome chặn phát tiếng trước khi người dùng bấm vào trang).
   function ac() {
     if (!actx) actx = new AudioContext();
     if (actx.state === 'suspended') actx.resume().catch(() => {});
     return actx;
   }
-  addEventListener('pointerdown', () => actx && actx.state === 'suspended' && actx.resume(), true);
+  // Giải mã audio không cần bộ phát -> không dính luật chặn tự phát.
+  const decoder = new OfflineAudioContext(1, 1, 22050);
+  const unlock = () => {
+    if (!actx || actx.state !== 'suspended') return;
+    actx.resume().then(() => {
+      if (job && actx.state === 'running') status('Đã có phụ đề'); // câu đang chờ sẽ tự phát tiếp
+    }).catch(() => {});
+  };
+  addEventListener('pointerdown', unlock, true);
+  addEventListener('keydown', unlock, true);
   function duck() {
     if (!cfg.duck) return;
     if (savedVol == null) savedVol = job.video.volume;
@@ -73,7 +83,9 @@
   function stopSpeak() { stopAudio(); spoken = null; unduck(); }
   function playBuf(s) {
     stopAudio();
-    src = ac().createBufferSource();
+    const ctx = ac();
+    if (ctx.state !== 'running') status('Bấm vào trang 1 lần để bật giọng đọc');
+    src = ctx.createBufferSource();
     src.buffer = s.buf;
     src.playbackRate.value = job.video.playbackRate || 1;
     src.connect(actx.destination);
@@ -179,7 +191,7 @@
       const seg = j.segs.find(s => s.key === m.key);
       if (!seg) return;
       const bin = Uint8Array.from(atob(m.b64), c => c.charCodeAt(0));
-      try { seg.buf = await ac().decodeAudioData(bin.buffer); } catch { return; }
+      try { seg.buf = await decoder.decodeAudioData(bin.buffer); } catch { return; }
       if (j === job) render(); // nếu đang đúng câu này thì phát luôn
     }
     else if (m.type === 'ttserror') { status('Lỗi giọng đọc: ' + m.text); }

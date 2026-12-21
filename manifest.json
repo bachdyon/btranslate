@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "btranslate – Dịch & lồng tiếng video Tiểu Hồng Thư",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Phụ đề + lồng tiếng Việt gần như tức thì cho video Xiaohongshu/RedNote. Miễn phí.",
   "permissions": [
     "storage",

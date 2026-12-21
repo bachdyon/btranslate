@@ -18,6 +18,17 @@
   const status = (t) => { btn.querySelector('span').textContent = t || ''; };
   btn.addEventListener('click', () => start(true));
 
+  // Gửi tin cho extension an toàn: extension vừa reload thì báo F5 thay vì văng lỗi.
+  let dead = false;
+  async function ask(msg) {
+    if (dead || !chrome.runtime?.id) { dead = true; status('Extension vừa cập nhật – bấm F5'); return { error: 'dead' }; }
+    try { return await chrome.runtime.sendMessage(msg); }
+    catch (e) {
+      if (/context invalidated/i.test(e.message)) { dead = true; status('Extension vừa cập nhật – bấm F5'); return { error: 'dead' }; }
+      return { error: e.message };
+    }
+  }
+
   function pickVideo() {
     let best = null, area = 0;
     for (const v of document.querySelectorAll('video')) {
@@ -116,7 +127,7 @@
       const slot = Math.max(0.8, Math.min(next ? next.start : s.end + 0.6, s.end + 0.6) - s.start);
       return { key: s.key, text: s.vi, start: s.start, slot };
     });
-    if (items.length) chrome.runtime.sendMessage({ type: 'tts', jobId: j.id, items, voiceId: cfg.voice || 'vi_VN-vais1000-medium', rate: +cfg.ttsRate || 1.3 });
+    if (items.length) ask({ type: 'tts', jobId: j.id, items, voiceId: cfg.voice || 'vi_VN-vais1000-medium', rate: +cfg.ttsRate || 1.3 });
   }
 
   function render() {
@@ -157,7 +168,7 @@
 
   // ---------- Dịch ----------
   async function translate(lines) {
-    const r = await chrome.runtime.sendMessage({ type: 'translate', lines });
+    const r = await ask({ type: 'translate', lines });
     if (r?.error) throw new Error(r.error);
     return r.lines;
   }
@@ -178,8 +189,9 @@
     video.addEventListener('pause', stopSpeak);
     if (cache.has(key)) { job.segs = cache.get(key); status('✓'); requestTts(job, job.segs); render(); return; }
     status('Đang bắt đầu…');
-    const r = await chrome.runtime.sendMessage({ type: 'start', jobId: id, urls });
+    const r = await ask({ type: 'start', jobId: id, urls });
     if (r?.error === 'nokey') { status('Cần Groq key (bấm icon btranslate)'); job.error = true; chrome.storage.sync.get({ groqKey: '' }); return; }
+    if (r?.error === 'dead') { job.error = true; return; }
     if (r?.error) { status(r.error); job.error = true; }
   }
 
@@ -213,7 +225,8 @@
 
   // ---------- Tự động: mở video là dịch luôn ----------
   let lastSrc = '';
-  setInterval(() => {
+  const timer = setInterval(() => {
+    if (dead || !chrome.runtime?.id) { dead = true; clearInterval(timer); status('Extension vừa cập nhật – bấm F5'); return; }
     if (job && !job.video.isConnected) {
       stopSpeak(); job = null;
     }

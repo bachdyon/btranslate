@@ -6,7 +6,7 @@ let session = null, sessionVoice = null, loading = null;
 let queue = [], busy = false, curJob = null;
 
 function send(tabId, jobId, data) {
-  chrome.runtime.sendMessage({ target: 'tab', tabId, jobId, ...data });
+  chrome.runtime.sendMessage({ target: 'tab', tabId, jobId, ...data }).catch(() => {});
 }
 
 async function getSession(voiceId, tabId, jobId) {

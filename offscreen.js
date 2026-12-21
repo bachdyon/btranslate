@@ -9,7 +9,7 @@ const FIRST = 8, CHUNK = 60, PAR = 2;
 const JUNK = /(请不吝点赞|订阅|转发|打赏|明镜与点点|字幕由|字幕志愿者|谢谢观看|感谢观看|Amara)/;
 
 function send(tabId, jobId, data) {
-  chrome.runtime.sendMessage({ target: 'tab', tabId, jobId, ...data });
+  chrome.runtime.sendMessage({ target: 'tab', tabId, jobId, ...data }).catch(() => {});
 }
 
 async function fetchFirst(urls) {

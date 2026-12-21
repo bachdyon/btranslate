@@ -118,7 +118,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         type: 'job', target: 'offscreen',
         jobId: msg.jobId, tabId: sender.tab.id, urls: msg.urls,
         groqKey: cfg.groqKey, sttModel: cfg.sttModel,
-      });
+      }).catch(() => {});
       reply({ ok: true });
     })().catch(e => reply({ error: String(e.message || e) }));
     return true;
@@ -128,7 +128,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return true;
   }
   if (msg.type === 'tts' && sender.tab) {
-    ensureOffscreen().then(() => chrome.runtime.sendMessage({ ...msg, target: 'offscreen', tabId: sender.tab.id }));
+    ensureOffscreen()
+      .then(() => chrome.runtime.sendMessage({ ...msg, target: 'offscreen', tabId: sender.tab.id }))
+      .catch(() => {});
+    reply({ ok: true });
     return;
   }
   // offscreen -> tab

@@ -1,0 +1,58 @@
+{
+  "manifest_version": 3,
+  "name": "btranslate – Dịch & lồng tiếng video Tiểu Hồng Thư",
+  "version": "0.3.0",
+  "description": "Phụ đề + lồng tiếng Việt gần như tức thì cho video Xiaohongshu/RedNote. Miễn phí.",
+  "permissions": [
+    "storage",
+    "offscreen",
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "*://*.xiaohongshu.com/*",
+    "*://*.rednote.com/*",
+    "*://*.xhscdn.com/*",
+    "*://*.xhscdn.net/*",
+    "https://api.groq.com/*",
+    "https://translate.googleapis.com/*",
+    "https://huggingface.co/*",
+    "https://*.hf.co/*",
+    "https://*.huggingface.co/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.xiaohongshu.com/*",
+        "*://*.rednote.com/*"
+      ],
+      "js": [
+        "main.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.xiaohongshu.com/*",
+        "*://*.rednote.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "btranslate – cài đặt"
+  },
+  "options_page": "options.html",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>btranslate – cài đặt</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font:15px/1.5 -apple-system,system-ui,sans-serif;max-width:520px;margin:40px auto;padding:0 20px;color:#111}
+h1{font-size:22px;margin:0 0 4px}p.sub{color:#666;margin:0 0 24px}
+label{display:block;margin:16px 0 6px;font-weight:600}
+input[type=password],input[type=text]{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #ccc;border-radius:8px;font:inherit}
+.row{display:flex;gap:10px;align-items:center;margin:12px 0}.row label{margin:0;font-weight:400}
+button{margin-top:20px;padding:10px 20px;border:0;border-radius:8px;background:#111;color:#fff;font:inherit;cursor:pointer}
+small{color:#666}#ok{margin-left:10px;color:#090}
+a{color:#06c}
+</style></head><body>
+<h1>btranslate</h1><p class="sub">Phụ đề tiếng Việt cho video Tiểu Hồng Thư</p>
+<label for="k">Groq API key (miễn phí)</label>
+<input id="k" type="password" placeholder="gsk_…">
+<small>Lấy free tại <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a> — không cần thẻ.</small>
+<div class="row"><input id="auto" type="checkbox"><label for="auto">Tự dịch khi mở video</label></div>
+<div class="row"><input id="bi" type="checkbox"><label for="bi">Hiện cả dòng tiếng Trung</label></div>
+<div class="row"><input id="tts" type="checkbox"><label for="tts">Đọc lồng tiếng Việt</label></div>
+<label for="voice">Giọng đọc</label>
+<select id="voice" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;font:inherit">
+<option value="vi_VN-vais1000-medium">Piper – Nữ, rõ (offline, hay nhất)</option>
+<option value="vi_VN-25hours_single-low">Piper – Nữ 2 (offline, nhẹ hơn)</option>
+<option value="vi_VN-vivos-x_low">Piper – Nhẹ nhất (offline)</option>
+<option value="chrome">Giọng có sẵn của Chrome/máy</option>
+</select>
+<small>Piper: lần đầu tải ~60MB, sau đó chạy offline, đọc gần như tức thì.</small>
+<div class="row"><input id="duck" type="checkbox"><label for="duck">Bóp tiếng gốc còn 20% khi đang đọc</label></div>
+<div class="row"><label for="rate">Tốc độ đọc tối thiểu</label><input id="rate" type="range" min="0.8" max="2.5" step="0.1"><span id="rv"></span>
+<button id="test" type="button" style="margin:0;padding:6px 12px">Nghe thử</button></div>
+<small id="vn">Câu dài sẽ tự đọc nhanh hơn để kịp hình.</small>
+<label for="m">Model nhận giọng</label>
+<input id="m" type="text">
+<label for="l">Model dịch dự phòng (khi Chrome không có bộ dịch offline)</label>
+<input id="l" type="text">
+<button id="save">Lưu</button><span id="ok"></span>
+<script src="options.js"></script>
+</body></html>

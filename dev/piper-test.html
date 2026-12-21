@@ -1,0 +1,23 @@
+<!DOCTYPE html><meta charset="utf-8"><title>piper test</title>
+<select id="v"><option>vi_VN-vais1000-medium</option><option>vi_VN-25hours_single-low</option><option>vi_VN-vivos-x_low</option></select>
+<button id="go">Đọc</button><pre id="log"></pre>
+<script type="module">
+import { createPiper } from '../vendor/piper.js';
+const log = (...a) => { document.getElementById('log').textContent += a.join(' ') + '\n'; console.log(...a); };
+window.results = [];
+document.getElementById('go').onclick = async () => {
+  const voiceId = document.getElementById('v').value;
+  let t = performance.now();
+  const s = await createPiper({ voiceId, base: new URL('../vendor/', location.href).href, progress: p => {} });
+  log(voiceId, 'load ms', Math.round(performance.now() - t));
+  for (const txt of ['Cùng một giá ba mươi tám tệ, tại sao quán bên cạnh xếp hàng dài?', 'Còn quán của bạn thì vắng tanh.', 'Mở hơn mười cửa hàng, cuối cùng tôi đã hiểu.']) {
+    t = performance.now();
+    const wav = await s.predict(txt);
+    const ms = Math.round(performance.now() - t);
+    const a = new Audio(URL.createObjectURL(wav)); await new Promise(r => { a.onloadedmetadata = r; });
+    log('synth ms', ms, 'audio s', a.duration.toFixed(2));
+    window.results.push({ ms, dur: a.duration });
+    window.lastWav = wav;
+  }
+};
+</script>

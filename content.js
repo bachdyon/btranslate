@@ -144,25 +144,7 @@
   }
 
   // ---------- Dịch ----------
-  let translator = null, translatorTried = false;
-  async function getTranslator(userClick) {
-    if (translator || (translatorTried && !userClick)) return translator;
-    translatorTried = true;
-    try {
-      if (!('Translator' in self)) return null;
-      const opts = { sourceLanguage: 'zh', targetLanguage: 'vi' };
-      const av = await Translator.availability(opts);
-      if (av === 'unavailable') return null;
-      if (av !== 'available' && !navigator.userActivation?.isActive) return null;
-      translator = await Translator.create(opts);
-    } catch { translator = null; }
-    return translator;
-  }
   async function translate(lines) {
-    const tr = await getTranslator(false);
-    if (tr) {
-      try { return await Promise.all(lines.map(l => tr.translate(l))); } catch {}
-    }
     const r = await chrome.runtime.sendMessage({ type: 'translate', lines });
     if (r?.error) throw new Error(r.error);
     return r.lines;
@@ -171,7 +153,6 @@
   async function start(userClick) {
     const video = pickVideo();
     if (!video) { if (userClick) status('Không thấy video'); return; }
-    if (userClick) getTranslator(true); // tải model dịch offline nếu cần (cần cú click)
     const urls = await videoUrls(video);
     if (!urls.length) { status('Không lấy được link video'); return; }
     const key = location.pathname + '|' + urls[0].split('?')[0];

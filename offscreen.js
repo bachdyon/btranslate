@@ -2,8 +2,8 @@
 // -> gửi song song lên Groq Whisper. Khúc đầu ngắn (8s) để phụ đề hiện gần như ngay.
 
 const RATE = 16000;
-// Ít khúc hơn = ít lượt gọi Groq hơn (gói free ~20 lượt/phút).
-const FIRST = 8, CHUNK = 60, PAR = 2;
+// Chỉ nghe phần sắp xem tới (LOOK giây phía trước) để không phí lượt free của Groq.
+const FIRST = 8, CHUNK = 30, PAR = 2, LOOK = 45;
 
 // Câu "ảo giác" hay gặp của Whisper khi gặp nhạc/im lặng.
 const JUNK = /(请不吝点赞|订阅|转发|打赏|明镜与点点|字幕由|字幕志愿者|谢谢观看|感谢观看|Amara)/;
@@ -76,11 +76,21 @@ function wav(pcm) {
 }
 
 // Chờ đúng thời gian Groq yêu cầu khi bị giới hạn lượt free, báo cho người dùng biết.
-function waitSecs(r, body, attempt) {
+const LIMITS = {
+  RPM: 'lượt/phút', RPD: 'lượt/ngày', ASH: 'số giây audio/giờ', ASD: 'số giây audio/ngày', TPM: 'token/phút', TPD: 'token/ngày',
+};
+// Đọc thông báo 429 của Groq: loại giới hạn + thời gian phải chờ.
+function parse429(r, body, attempt) {
+  const m = /try again in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s/i.exec(body);
   const h = +r.headers.get('retry-after');
-  const m = /try again in (?:(\d+)m)?([\d.]+)s/i.exec(body);
-  const s = m ? (+(m[1] || 0) * 60 + +m[2]) : (h || 2 * 2 ** attempt);
-  return Math.min(Math.ceil(s) + 1, 120);
+  const secs = m ? (+(m[1] || 0) * 3600 + +(m[2] || 0) * 60 + +m[3]) : (h || 2 * 2 ** attempt);
+  const k = /\((RPM|RPD|ASH|ASD|TPM|TPD)\)/.exec(body);
+  return { secs: Math.ceil(secs) + 1, kind: k ? k[1] : null };
+}
+function fmtWait(s) {
+  if (s < 90) return s + ' giây';
+  if (s < 5400) return Math.ceil(s / 60) + ' phút';
+  return Math.round(s / 3600) + ' giờ';
 }
 
 async function stt(blob, key, model, onWait, attempt = 0) {
@@ -97,41 +107,63 @@ async function stt(blob, key, model, onWait, attempt = 0) {
   if (r.ok) return r.json();
   const t = await r.text();
   if (r.status === 429) {
-    const secs = waitSecs(r, t, attempt);
-    if (/per day|RPD|ASD/i.test(t) && secs > 110) throw new Error('Hết lượt free hôm nay của Groq, mai dùng tiếp');
-    if (attempt < 5) {
-      onWait(secs);
+    const { secs, kind } = parse429(r, t, attempt);
+    const what = kind ? `hết ${LIMITS[kind]} free` : 'giới hạn lượt free';
+    if (secs <= 120 && attempt < 5) {
+      onWait(`Groq ${what}, chờ ${secs}s…`);
       await new Promise(res => setTimeout(res, secs * 1000));
       return stt(blob, key, model, onWait, attempt + 1);
     }
-    throw new Error('Groq giới hạn lượt free, thử lại sau ít phút');
+    throw new Error(`Groq ${what}, thử lại sau ${fmtWait(secs)}`);
   }
   throw new Error(r.status === 401 ? 'Groq key sai' : 'Groq lỗi ' + r.status + ': ' + t.slice(0, 160));
 }
 
+let curJob = null; // { id, playT, wake, cancelled }
+
 chrome.runtime.onMessage.addListener((msg) => {
-  if (msg.target !== 'offscreen' || msg.type !== 'job') return;
+  if (msg.target !== 'offscreen') return;
+  if (msg.type === 'pos') {
+    if (curJob && curJob.id === msg.jobId) { curJob.playT = msg.t; curJob.wake?.(); }
+    return;
+  }
+  if (msg.type !== 'job') return;
+  if (curJob) { curJob.cancelled = true; curJob.wake?.(); }
   const { tabId, jobId, urls, groqKey, sttModel } = msg;
+  const job = curJob = { id: jobId, playT: msg.t || 0, wake: null, cancelled: false };
   (async () => {
     send(tabId, jobId, { type: 'status', text: 'Đang tải audio…' });
     const pcm = await decode(await fetchFirst(urls));
-    const chunks = split(pcm);
-    send(tabId, jobId, { type: 'status', text: 'Đang nghe…', total: chunks.length });
-    let next = 0;
+    if (job.cancelled) return;
+    const chunks = split(pcm).map(c => ({ ...c, t0: c.start / RATE, t1: c.end / RATE, state: 'todo' }));
+    send(tabId, jobId, { type: 'status', text: 'Đang nghe…' });
+    // Chọn khúc kế tiếp: khúc chứa vị trí đang xem, rồi các khúc phía trước trong tầm LOOK giây.
+    const pick = () => {
+      const t = job.playT;
+      return chunks.find(c => c.state === 'todo' && c.t1 > t - 1 && c.t0 <= t + LOOK);
+    };
     const worker = async () => {
-      while (next < chunks.length) {
-        const idx = next++;
-        const c = chunks[idx];
-        const j = await stt(wav(pcm.subarray(c.start, c.end)), groqKey, sttModel,
-          (secs) => send(tabId, jobId, { type: 'status', text: `Groq bận, chờ ${secs}s…` }));
-        const off = c.start / RATE;
-        const segs = (j.segments || [])
-          .filter(s => s.text.trim() && !JUNK.test(s.text) && !(s.no_speech_prob > 0.7))
-          .map(s => ({ start: s.start + off, end: s.end + off, zh: s.text.trim() }));
-        send(tabId, jobId, { type: 'segs', idx, segs });
+      while (!job.cancelled) {
+        const c = pick();
+        if (!c) {
+          if (chunks.every(c => c.state === 'done')) return;
+          await new Promise(res => { job.wake = res; setTimeout(res, 5000); });
+          continue;
+        }
+        c.state = 'busy';
+        try {
+          const j = await stt(wav(pcm.subarray(c.start, c.end)), groqKey, sttModel,
+            (text) => send(tabId, jobId, { type: 'status', text }));
+          if (job.cancelled) return;
+          const segs = (j.segments || [])
+            .filter(s => s.text.trim() && !JUNK.test(s.text) && !(s.no_speech_prob > 0.7))
+            .map(s => ({ start: s.start + c.t0, end: s.end + c.t0, zh: s.text.trim() }));
+          c.state = 'done';
+          send(tabId, jobId, { type: 'segs', segs });
+        } catch (e) { c.state = 'todo'; throw e; }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(PAR, chunks.length) }, worker));
-    send(tabId, jobId, { type: 'done' });
-  })().catch(e => send(tabId, jobId, { type: 'error', text: String(e.message || e) }));
+    await Promise.all(Array.from({ length: PAR }, worker));
+    if (!job.cancelled) send(tabId, jobId, { type: 'done' });
+  })().catch(e => { job.cancelled = true; send(tabId, jobId, { type: 'error', text: String(e.message || e) }); });
 });

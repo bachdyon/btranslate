@@ -3,7 +3,7 @@
 Extension Chrome: **phụ đề + lồng tiếng Việt gần như tức thì** cho video Tiểu Hồng Thư (Xiaohongshu / RedNote). Miễn phí.
 
 ## Cách hoạt động
-1. Lấy audio của video, cắt khúc tại chỗ im lặng (khúc đầu 8s để phụ đề hiện sau ~1–2s, các khúc sau chạy song song).
+1. Lấy audio của video, cắt khúc tại chỗ im lặng. Chỉ nghe phần sắp xem tới (~45s phía trước) để tiết kiệm lượt free; khúc đầu 8s để phụ đề hiện sau ~1–2s.
 2. Nhận giọng tiếng Trung bằng Groq Whisper (gói free).
 3. Dịch sang tiếng Việt bằng Google Translate free (lỗi thì dùng Groq LLM).
 4. Lồng tiếng bằng **Piper chạy offline ngay trong trình duyệt** (~0,3–0,6s/câu), dựng sẵn trước nên phát đúng lúc. Câu dài tự đọc nhanh hơn để kịp hình. Tiếng gốc bóp còn 20% khi đang đọc.

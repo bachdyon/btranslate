@@ -116,7 +116,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       await ensureOffscreen();
       chrome.runtime.sendMessage({
         type: 'job', target: 'offscreen',
-        jobId: msg.jobId, tabId: sender.tab.id, urls: msg.urls,
+        jobId: msg.jobId, tabId: sender.tab.id, urls: msg.urls, t: msg.t,
         groqKey: cfg.groqKey, sttModel: cfg.sttModel,
       }).catch(() => {});
       reply({ ok: true });
@@ -127,7 +127,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     translateLines(msg.lines).then(r => reply({ lines: r }), e => reply({ error: String(e.message || e) }));
     return true;
   }
-  if (msg.type === 'tts' && sender.tab) {
+  if ((msg.type === 'tts' || msg.type === 'pos') && sender.tab) {
     ensureOffscreen()
       .then(() => chrome.runtime.sendMessage({ ...msg, target: 'offscreen', tabId: sender.tab.id }))
       .catch(() => {});

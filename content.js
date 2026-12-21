@@ -185,11 +185,20 @@
     const id = Math.random().toString(36).slice(2);
     job = { id, key, video, segs: [], overlay: overlayFor(video), error: false };
     video.addEventListener('timeupdate', render);
+    // Báo vị trí đang xem để chỉ nghe phần sắp tới (tiết kiệm lượt free).
+    let lastPos = -99;
+    const pos = (force) => {
+      if (!job || job.video !== video || job.error || cache.has(job.key)) return;
+      const t = video.currentTime;
+      if (force || Math.abs(t - lastPos) > 4) { lastPos = t; ask({ type: 'pos', jobId: job.id, t }); }
+    };
+    video.addEventListener('timeupdate', () => pos(false));
+    video.addEventListener('seeked', () => pos(true));
     video.addEventListener('seeked', () => { stopSpeak(); render(); });
     video.addEventListener('pause', stopSpeak);
     if (cache.has(key)) { job.segs = cache.get(key); status('✓'); requestTts(job, job.segs); render(); return; }
     status('Đang bắt đầu…');
-    const r = await ask({ type: 'start', jobId: id, urls });
+    const r = await ask({ type: 'start', jobId: id, urls, t: video.currentTime });
     if (r?.error === 'nokey') { status('Cần Groq key (bấm icon btranslate)'); job.error = true; chrome.storage.sync.get({ groqKey: '' }); return; }
     if (r?.error === 'dead') { job.error = true; return; }
     if (r?.error) { status(r.error); job.error = true; }

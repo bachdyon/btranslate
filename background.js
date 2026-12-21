@@ -95,14 +95,16 @@ async function groqLLM(lines) {
       ],
     }),
   });
+  if (r.status === 429) throw new Error('Google và Groq đều đang giới hạn lượt dịch, thử lại sau ít phút');
   if (!r.ok) throw new Error('Groq LLM ' + r.status);
   const vi = JSON.parse((await r.json()).choices[0].message.content).vi;
   if (!Array.isArray(vi) || vi.length !== lines.length) throw new Error('LLM lệch dòng');
   return vi.map(String);
 }
+// Google free trước (không tốn lượt Groq), lỗi thì mới dùng Groq LLM.
 async function translateLines(lines) {
-  try { return await groqLLM(lines); } catch (e) { console.warn('bdich llm', e); }
-  return gtx(lines);
+  try { return await gtx(lines); } catch (e) { console.warn('btranslate gtx', e); }
+  return groqLLM(lines);
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {

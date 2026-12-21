@@ -2,7 +2,8 @@
 // -> gửi song song lên Groq Whisper. Khúc đầu ngắn (8s) để phụ đề hiện gần như ngay.
 
 const RATE = 16000;
-const FIRST = 8, CHUNK = 25, PAR = 4;
+// Ít khúc hơn = ít lượt gọi Groq hơn (gói free ~20 lượt/phút).
+const FIRST = 8, CHUNK = 60, PAR = 2;
 
 // Câu "ảo giác" hay gặp của Whisper khi gặp nhạc/im lặng.
 const JUNK = /(请不吝点赞|订阅|转发|打赏|明镜与点点|字幕由|字幕志愿者|谢谢观看|感谢观看|Amara)/;
@@ -74,7 +75,15 @@ function wav(pcm) {
   return new Blob([buf], { type: 'audio/wav' });
 }
 
-async function stt(blob, key, model, attempt = 0) {
+// Chờ đúng thời gian Groq yêu cầu khi bị giới hạn lượt free, báo cho người dùng biết.
+function waitSecs(r, body, attempt) {
+  const h = +r.headers.get('retry-after');
+  const m = /try again in (?:(\d+)m)?([\d.]+)s/i.exec(body);
+  const s = m ? (+(m[1] || 0) * 60 + +m[2]) : (h || 2 * 2 ** attempt);
+  return Math.min(Math.ceil(s) + 1, 120);
+}
+
+async function stt(blob, key, model, onWait, attempt = 0) {
   const fd = new FormData();
   fd.append('file', blob, 'a.wav');
   fd.append('model', model);
@@ -85,16 +94,19 @@ async function stt(blob, key, model, attempt = 0) {
   const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
     method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: fd,
   });
-  if (r.status === 429 && attempt < 4) {
-    const wait = (+r.headers.get('retry-after') || 2) * 1000;
-    await new Promise(res => setTimeout(res, wait));
-    return stt(blob, key, model, attempt + 1);
+  if (r.ok) return r.json();
+  const t = await r.text();
+  if (r.status === 429) {
+    const secs = waitSecs(r, t, attempt);
+    if (/per day|RPD|ASD/i.test(t) && secs > 110) throw new Error('Hết lượt free hôm nay của Groq, mai dùng tiếp');
+    if (attempt < 5) {
+      onWait(secs);
+      await new Promise(res => setTimeout(res, secs * 1000));
+      return stt(blob, key, model, onWait, attempt + 1);
+    }
+    throw new Error('Groq giới hạn lượt free, thử lại sau ít phút');
   }
-  if (!r.ok) {
-    const t = await r.text();
-    throw new Error(r.status === 401 ? 'Groq key sai' : 'Groq lỗi ' + r.status + ': ' + t.slice(0, 160));
-  }
-  return r.json();
+  throw new Error(r.status === 401 ? 'Groq key sai' : 'Groq lỗi ' + r.status + ': ' + t.slice(0, 160));
 }
 
 chrome.runtime.onMessage.addListener((msg) => {
@@ -110,7 +122,8 @@ chrome.runtime.onMessage.addListener((msg) => {
       while (next < chunks.length) {
         const idx = next++;
         const c = chunks[idx];
-        const j = await stt(wav(pcm.subarray(c.start, c.end)), groqKey, sttModel);
+        const j = await stt(wav(pcm.subarray(c.start, c.end)), groqKey, sttModel,
+          (secs) => send(tabId, jobId, { type: 'status', text: `Groq bận, chờ ${secs}s…` }));
         const off = c.start / RATE;
         const segs = (j.segments || [])
           .filter(s => s.text.trim() && !JUNK.test(s.text) && !(s.no_speech_prob > 0.7))

@@ -228,6 +228,8 @@
     btn.style.display = '';
     if (!cfg.auto) return;
     const v = pickVideo();
+    // Chỉ tự dịch video đang mở xem (trang bài viết) và đang chạy, không dịch video lướt qua ngoài feed.
+    if (v.paused || !/\/(explore|discovery\/item|item)\/[0-9a-f]{24}/.test(location.pathname)) return;
     const sig = location.pathname + (v.currentSrc || '');
     if (sig !== lastSrc) { lastSrc = sig; start(false); }
   }, 800);

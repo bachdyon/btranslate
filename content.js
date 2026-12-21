@@ -1,4 +1,4 @@
-// btranslate content: nút "Dịch", lớp phụ đề, dịch Trung -> Việt.
+// btranslate content: nút "Dịch", lớp phụ đề, dịch Trung -> Việt, phát lồng tiếng.
 (() => {
   const cfg = { auto: true, bilingual: true, tts: true, ttsRate: 1.3, duck: true, voice: 'vi_VN-vais1000-medium' };
   chrome.storage.sync.get(cfg, v => Object.assign(cfg, v));
@@ -167,10 +167,24 @@
   }
 
   // ---------- Dịch ----------
+  // Dịch: Google free; Google lỗi thì dùng bộ dịch offline có sẵn của Chrome (không key, không lượt).
+  let chromeTr = null;
+  async function chromeTranslate(lines) {
+    if (!('Translator' in self)) throw new Error('Google lỗi và Chrome này chưa có bộ dịch offline');
+    const opts = { sourceLanguage: 'zh', targetLanguage: 'vi' };
+    if (!chromeTr) {
+      const av = await Translator.availability(opts);
+      if (av === 'unavailable') throw new Error('Google lỗi và Chrome không dịch offline được Trung–Việt');
+      if (av !== 'available' && !navigator.userActivation?.isActive) throw new Error('Google lỗi – bấm nút Dịch để bật bộ dịch offline của Chrome');
+      chromeTr = await Translator.create(opts);
+    }
+    return Promise.all(lines.map(l => chromeTr.translate(l)));
+  }
   async function translate(lines) {
     const r = await ask({ type: 'translate', lines });
-    if (r?.error) throw new Error(r.error);
-    return r.lines;
+    if (r?.error === 'dead') throw new Error('Extension vừa cập nhật – bấm F5');
+    if (!r?.error && r?.lines) return r.lines;
+    return chromeTranslate(lines);
   }
 
   async function start(userClick) {
@@ -199,7 +213,6 @@
     if (cache.has(key)) { job.segs = cache.get(key); status('✓'); requestTts(job, job.segs); render(); return; }
     status('Đang bắt đầu…');
     const r = await ask({ type: 'start', jobId: id, urls, t: video.currentTime });
-    if (r?.error === 'nokey') { status('Cần Groq key (bấm icon btranslate)'); job.error = true; chrome.storage.sync.get({ groqKey: '' }); return; }
     if (r?.error === 'dead') { job.error = true; return; }
     if (r?.error) { status(r.error); job.error = true; }
   }

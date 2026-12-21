@@ -11,10 +11,7 @@ button{margin-top:20px;padding:10px 20px;border:0;border-radius:8px;background:#
 small{color:#666}#ok{margin-left:10px;color:#090}
 a{color:#06c}
 </style></head><body>
-<h1>btranslate</h1><p class="sub">Phụ đề tiếng Việt cho video Tiểu Hồng Thư</p>
-<label for="k">Groq API key (miễn phí)</label>
-<input id="k" type="password" placeholder="gsk_…">
-<small>Lấy free tại <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a> — không cần thẻ.</small>
+<h1>btranslate</h1><p class="sub">Phụ đề + lồng tiếng Việt cho video Tiểu Hồng Thư. Không cần tài khoản hay key: nghe tiếng và đọc đều chạy ngay trên máy.</p>
 <div class="row"><input id="auto" type="checkbox"><label for="auto">Tự dịch khi mở video</label></div>
 <div class="row"><input id="bi" type="checkbox"><label for="bi">Hiện cả dòng tiếng Trung</label></div>
 <div class="row"><input id="tts" type="checkbox"><label for="tts">Đọc lồng tiếng Việt</label></div>
@@ -30,10 +27,6 @@ a{color:#06c}
 <div class="row"><label for="rate">Tốc độ đọc tối thiểu</label><input id="rate" type="range" min="0.8" max="2.5" step="0.1"><span id="rv"></span>
 <button id="test" type="button" style="margin:0;padding:6px 12px">Nghe thử</button></div>
 <small id="vn">Câu dài sẽ tự đọc nhanh hơn để kịp hình.</small>
-<label for="m">Model nhận giọng</label>
-<input id="m" type="text">
-<label for="l">Model dịch dự phòng (khi Chrome không có bộ dịch offline)</label>
-<input id="l" type="text">
 <button id="save">Lưu</button><span id="ok"></span>
 <script src="options.js"></script>
 </body></html>

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "btranslate – Dịch & lồng tiếng video Tiểu Hồng Thư",
-  "version": "0.4.0",
-  "description": "Phụ đề + lồng tiếng Việt gần như tức thì cho video Xiaohongshu/RedNote. Miễn phí.",
+  "version": "0.5.0",
+  "description": "Phụ đề + lồng tiếng Việt cho video Xiaohongshu/RedNote. Miễn phí, không cần key, chạy offline.",
   "permissions": [
     "storage",
     "offscreen",
@@ -13,7 +13,6 @@
     "*://*.rednote.com/*",
     "*://*.xhscdn.com/*",
     "*://*.xhscdn.net/*",
-    "https://api.groq.com/*",
     "https://translate.googleapis.com/*",
     "https://huggingface.co/*",
     "https://*.hf.co/*",

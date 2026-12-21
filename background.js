@@ -1,12 +1,5 @@
-// btranslate background: điều phối offscreen (tải + tách audio + Whisper) và dịch Google free.
+// btranslate background: điều phối offscreen (tải audio, nhận giọng, giọng đọc offline) và dịch Google free.
 
-const DEFAULTS = {
-  groqKey: '',
-  sttModel: 'whisper-large-v3-turbo',
-  llmModel: 'llama-3.3-70b-versatile',
-  auto: true,
-  bilingual: true,
-};
 
 // CDN của XHS cần Referer; gắn cho các request không đến từ tab (offscreen).
 async function setupReferer() {
@@ -37,8 +30,8 @@ async function ensureOffscreen() {
   if (!creating) {
     creating = chrome.offscreen.createDocument({
       url: 'offscreen.html',
-      reasons: ['BLOBS'],
-      justification: 'Tách audio video để nhận dạng giọng nói',
+      reasons: ['BLOBS', 'WORKERS'],
+      justification: 'Tách audio video, nhận giọng và tạo giọng đọc offline',
     }).finally(() => { creating = null; });
   }
   await creating;
@@ -79,52 +72,21 @@ async function gtx1(l) {
   return [j[0].map(p => p[0]).join('').trim()];
 }
 
-// Dự phòng: Groq LLM (cùng key free), rồi mới tới Google free.
-async function groqLLM(lines) {
-  const cfg = { ...DEFAULTS, ...(await chrome.storage.sync.get(DEFAULTS)) };
-  if (!cfg.groqKey) throw new Error('nokey');
-  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + cfg.groqKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: cfg.llmModel, temperature: 0.2,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: 'Bạn dịch phụ đề video tiếng Trung sang tiếng Việt tự nhiên, ngắn gọn, đúng văn nói. Trả JSON {"vi":[...]} cùng số phần tử, cùng thứ tự.' },
-        { role: 'user', content: JSON.stringify(lines) },
-      ],
-    }),
-  });
-  if (r.status === 429) throw new Error('Google và Groq đều đang giới hạn lượt dịch, thử lại sau ít phút');
-  if (!r.ok) throw new Error('Groq LLM ' + r.status);
-  const vi = JSON.parse((await r.json()).choices[0].message.content).vi;
-  if (!Array.isArray(vi) || vi.length !== lines.length) throw new Error('LLM lệch dòng');
-  return vi.map(String);
-}
-// Google free trước (không tốn lượt Groq), lỗi thì mới dùng Groq LLM.
-async function translateLines(lines) {
-  try { return await gtx(lines); } catch (e) { console.warn('btranslate gtx', e); }
-  return groqLLM(lines);
-}
-
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === 'start') {
     (async () => {
-      const cfg = { ...DEFAULTS, ...(await chrome.storage.sync.get(DEFAULTS)) };
-      if (!cfg.groqKey) return reply({ error: 'nokey' });
       await setupReferer();
       await ensureOffscreen();
       chrome.runtime.sendMessage({
         type: 'job', target: 'offscreen',
         jobId: msg.jobId, tabId: sender.tab.id, urls: msg.urls, t: msg.t,
-        groqKey: cfg.groqKey, sttModel: cfg.sttModel,
       }).catch(() => {});
       reply({ ok: true });
     })().catch(e => reply({ error: String(e.message || e) }));
     return true;
   }
   if (msg.type === 'translate') {
-    translateLines(msg.lines).then(r => reply({ lines: r }), e => reply({ error: String(e.message || e) }));
+    gtx(msg.lines).then(r => reply({ lines: r }), e => reply({ error: String(e.message || e) }));
     return true;
   }
   if ((msg.type === 'tts' || msg.type === 'pos') && sender.tab) {
